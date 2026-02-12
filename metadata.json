@@ -1,0 +1,7 @@
+{
+  "name": "Port360 - Scam Guard",
+  "description": "A recruitment verification platform that identifies job scams using rule-based scoring and community reporting.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
