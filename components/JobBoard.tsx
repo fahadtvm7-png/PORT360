@@ -10,9 +10,20 @@ interface JobBoardProps {
   onPostJob: (job: VerifiedJob) => void;
   isOfficer: boolean;
   portScope?: string | null;
+  // Fix: Added isSyncing prop to resolve Type error in App.tsx
+  isSyncing?: boolean;
 }
 
-const JobBoard: React.FC<JobBoardProps> = ({ jobs, onScanClick, onApplyClick, onPreviewClick, onPostJob, isOfficer, portScope }) => {
+const JobBoard: React.FC<JobBoardProps> = ({ 
+  jobs, 
+  onScanClick, 
+  onApplyClick, 
+  onPreviewClick, 
+  onPostJob, 
+  isOfficer, 
+  portScope,
+  isSyncing 
+}) => {
   const [search, setSearch] = useState('');
   const [showPostModal, setShowPostModal] = useState(false);
   const [newJob, setNewJob] = useState({ title: '', company: '', location: '', salary: '', description: '' });
@@ -41,7 +52,8 @@ const JobBoard: React.FC<JobBoardProps> = ({ jobs, onScanClick, onApplyClick, on
       <div className="mb-20 flex flex-col lg:flex-row lg:items-center justify-between gap-12">
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#00AEEF]/10 text-[#00AEEF] rounded-full font-black text-[9px] uppercase tracking-widest mb-2 border border-[#00AEEF]/20">
-            <span className="w-1.5 h-1.5 bg-[#00AEEF] rounded-full animate-pulse"></span>
+            {/* Added visual feedback for syncing state */}
+            <span className={`w-1.5 h-1.5 rounded-full ${isSyncing ? 'bg-amber-500 animate-ping' : 'bg-[#00AEEF] animate-pulse'}`}></span>
             {portScope ? `${portScope.toUpperCase()} REGISTRY` : 'GLOBAL REGISTRY FEED'}
           </div>
           <h2 className="text-7xl font-black tracking-[-0.04em] uppercase italic leading-[0.9] text-[#001A33]">

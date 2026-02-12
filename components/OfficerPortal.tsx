@@ -15,12 +15,16 @@ const OfficerPortal: React.FC<OfficerPortalProps> = ({ applications, onUpdateSta
   const [officeAddress, setOfficeAddress] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [syncNodeInput, setSyncNodeInput] = useState(activeNodeId);
   const [verificationProgress, setVerificationProgress] = useState(0);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (officeAddress && username && password) {
+      if (syncNodeInput.trim() !== activeNodeId) {
+        onNodeSync(syncNodeInput.trim());
+      }
       onOfficerLogin(officeAddress);
       setLoginStep('verify');
     }
@@ -62,6 +66,18 @@ const OfficerPortal: React.FC<OfficerPortalProps> = ({ applications, onUpdateSta
 
           <form onSubmit={handleLogin} className="space-y-8">
             <div className="grid grid-cols-1 gap-8">
+              <div>
+                <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3 ml-2">Registry Node ID (Global Sync)</label>
+                <input 
+                  type="text" 
+                  required
+                  placeholder="e.g. VIZHINJAM_CENTRAL"
+                  className="w-full px-8 py-5 rounded-[2rem] bg-[#00AEEF]/5 border border-[#00AEEF]/10 focus:ring-4 focus:ring-[#00AEEF]/5 font-mono text-sm font-bold outline-none text-[#00AEEF]"
+                  value={syncNodeInput}
+                  onChange={(e) => setSyncNodeInput(e.target.value)}
+                />
+                <span className="text-[8px] font-bold text-slate-400 uppercase mt-2 block px-4 italic">IMPORTANT: Use the same Node ID on all phones to sync data.</span>
+              </div>
               <div>
                 <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3 ml-2">Office Address / Port Hub</label>
                 <input 
@@ -105,12 +121,6 @@ const OfficerPortal: React.FC<OfficerPortalProps> = ({ applications, onUpdateSta
             <button className="w-full py-6 bg-[#003366] text-white font-black uppercase tracking-widest rounded-[2rem] shadow-2xl shadow-[#003366]/20 hover:bg-[#00AEEF] transition-all active:scale-95 text-xs">
               Establish Secure Session
             </button>
-            <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100 flex items-center gap-4">
-              <div className="w-10 h-10 bg-[#7AC943]/10 text-[#7AC943] rounded-full flex items-center justify-center">
-                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </div>
-              <p className="text-[10px] font-bold text-slate-400 leading-relaxed">System Note: Entering a specific Port Hub name will automatically scope all registry and personnel data to that geographical node.</p>
-            </div>
           </form>
         </div>
       </div>
@@ -121,8 +131,8 @@ const OfficerPortal: React.FC<OfficerPortalProps> = ({ applications, onUpdateSta
     return (
       <div className="max-w-4xl mx-auto py-20 text-center space-y-12 animate-in fade-in duration-500">
         <div className="space-y-4">
-           <h3 className="text-4xl font-black text-[#003366] uppercase tracking-tighter italic">Integrity Verification in Progress</h3>
-           <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Scanning node {activeNodeId} for Office: {officeAddress}</p>
+           <h3 className="text-4xl font-black text-[#003366] uppercase tracking-tighter italic">Cloud Handshake in Progress</h3>
+           <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Syncing with global Node: {syncNodeInput}</p>
         </div>
 
         <div className="bg-white rounded-[3rem] p-12 shadow-2xl border border-slate-100 overflow-hidden">
@@ -137,13 +147,13 @@ const OfficerPortal: React.FC<OfficerPortalProps> = ({ applications, onUpdateSta
               <tbody className="divide-y divide-slate-50 font-bold text-sm">
                 {[
                   { name: 'Office Credentials', status: verificationProgress > 20 ? 'PASSED' : 'PENDING' },
-                  { name: 'Node Geographical Scope', status: verificationProgress > 50 ? 'VERIFIED' : 'PENDING' },
-                  { name: 'Registry Handshake', status: verificationProgress > 80 ? 'ESTABLISHED' : 'PENDING' },
-                  { name: 'Scam Intelligence Sync', status: verificationProgress >= 100 ? 'ACTIVE' : 'PENDING' }
+                  { name: 'Global Data Handshake', status: verificationProgress > 50 ? 'ESTABLISHED' : 'PENDING' },
+                  { name: 'Registry Synchronization', status: verificationProgress > 80 ? 'SYNCED' : 'PENDING' },
+                  { name: 'Real-time Feed Connect', status: verificationProgress >= 100 ? 'ACTIVE' : 'PENDING' }
                 ].map((row, i) => (
                   <tr key={i}>
                     <td className="py-6 text-slate-700">{row.name}</td>
-                    <td className={`py-6 ${row.status === 'PASSED' || row.status === 'VERIFIED' || row.status === 'ESTABLISHED' || row.status === 'ACTIVE' ? 'text-[#7AC943]' : 'text-slate-300'}`}>
+                    <td className={`py-6 ${row.status === 'PASSED' || row.status === 'VERIFIED' || row.status === 'ESTABLISHED' || row.status === 'ACTIVE' || row.status === 'SYNCED' ? 'text-[#7AC943]' : 'text-slate-300'}`}>
                       {row.status}
                     </td>
                     <td className="py-6">
@@ -168,10 +178,10 @@ const OfficerPortal: React.FC<OfficerPortalProps> = ({ applications, onUpdateSta
         <div>
           <div className="flex items-center gap-3 text-[#7AC943] font-black uppercase tracking-[0.4em] text-[9px] mb-4">
             <span className="w-2.5 h-2.5 bg-[#7AC943] rounded-full animate-pulse shadow-[0_0_10px_#7AC943]"></span>
-            Active Cloud Handshake: {officeAddress.toUpperCase()}_NODE
+            Cloud Registry Live: {activeNodeId}
           </div>
           <h2 className="text-7xl font-black text-[#003366] tracking-tighter uppercase italic leading-[0.9]">{officeAddress} Hub</h2>
-          <p className="text-slate-400 font-bold text-xl mt-4 tracking-tight">Recruiter: {username} | Personnel Scrutiny Terminal</p>
+          <p className="text-slate-400 font-bold text-xl mt-4 tracking-tight">Recruiter: {username} | Auto-syncing from Cloud Registry every 5s.</p>
         </div>
         
         <div className="flex flex-wrap gap-4">
@@ -193,11 +203,11 @@ const OfficerPortal: React.FC<OfficerPortalProps> = ({ applications, onUpdateSta
              <div className="w-24 h-24 bg-slate-200 rounded-full mx-auto mb-10 flex items-center justify-center text-slate-400">
                 <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
              </div>
-             <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs">No entries detected for {officeAddress}.</p>
+             <p className="text-slate-400 font-black uppercase tracking-[0.3em] text-xs">Waiting for applicants from node {activeNodeId}...</p>
           </div>
         ) : (
           filteredApps.map((app) => (
-            <div key={app.id} className="bg-white rounded-[3.5rem] border border-slate-100 p-12 shadow-2xl shadow-slate-200/50 flex flex-col xl:flex-row items-center gap-12 group transition-all hover:border-[#003366]/20">
+            <div key={app.id} className="bg-white rounded-[3.5rem] border border-slate-100 p-12 shadow-2xl shadow-slate-200/50 flex flex-col xl:flex-row items-center gap-12 group transition-all hover:border-[#003366]/20 animate-in fade-in duration-500">
               <div className="flex-1 space-y-8 w-full">
                 <div className="flex justify-between items-start">
                   <div>
