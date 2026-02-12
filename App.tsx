@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { UserRole, Applicant, VerifiedJob } from './types';
+import { UserRole, Applicant, VerifiedJob, CloudNode } from './types';
 import VerificationTool from './components/VerificationTool';
 import ReportForm from './components/ReportForm';
 import JobBoard from './components/JobBoard';
@@ -9,7 +9,7 @@ import OfficerPortal from './components/OfficerPortal';
 import ApplicationForm from './components/ApplicationForm';
 import JobNotice from './components/JobNotice';
 import PortLogo from './components/PortLogo';
-import { PersistenceService } from './PersistenceService';
+import { DatabaseService } from './PersistenceService';
 
 const App: React.FC = () => {
   const [role, setRole] = useState<UserRole | null>(null);
@@ -18,26 +18,60 @@ const App: React.FC = () => {
   const [applications, setApplications] = useState<Applicant[]>([]);
   const [jobs, setJobs] = useState<VerifiedJob[]>([]);
   const [previewJob, setPreviewJob] = useState<VerifiedJob | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [activeNode, setActiveNode] = useState<CloudNode>(DatabaseService.getActiveNode());
+  
+  // Track the recruiter's logged-in port scope
+  const [officeScope, setOfficeScope] = useState<string | null>(null);
 
-  // Initialize data from Persistence Layer
+  const syncDatabase = async (filter?: string) => {
+    setIsSyncing(true);
+    try {
+      const [fetchedJobs, fetchedApps] = await Promise.all([
+        DatabaseService.getJobs(filter),
+        DatabaseService.getApplicants(filter)
+      ]);
+      setJobs(fetchedJobs);
+      setApplications(fetchedApps);
+      setActiveNode(DatabaseService.getActiveNode());
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   useEffect(() => {
-    setApplications(PersistenceService.getApplicants());
-    setJobs(PersistenceService.getJobs());
-  }, []);
+    syncDatabase(officeScope || undefined);
+  }, [officeScope]);
 
-  const handleNewApplication = (newApp: Applicant) => {
-    const updated = PersistenceService.saveApplicant(newApp);
-    setApplications(updated);
+  const handleNewApplication = async (newApp: Applicant) => {
+    setIsSyncing(true);
+    await DatabaseService.saveApplicant(newApp);
+    await syncDatabase(officeScope || undefined);
+    setIsSyncing(false);
   };
 
-  const handlePostJob = (newJob: VerifiedJob) => {
-    const updated = PersistenceService.saveJob(newJob);
-    setJobs(updated);
+  const handlePostJob = async (newJob: VerifiedJob) => {
+    setIsSyncing(true);
+    await DatabaseService.saveJob(newJob);
+    await syncDatabase(officeScope || undefined);
+    setIsSyncing(false);
   };
 
-  const handleUpdateStatus = (id: string, status: any) => {
-    const updated = PersistenceService.updateApplicantStatus(id, status);
-    setApplications(updated);
+  const handleUpdateStatus = async (id: string, status: any) => {
+    setIsSyncing(true);
+    await DatabaseService.updateApplicantStatus(id, status);
+    await syncDatabase(officeScope || undefined);
+    setIsSyncing(false);
+  };
+
+  const handleNodeChange = async (newNodeId: string) => {
+    setIsSyncing(true);
+    DatabaseService.setActiveNode(newNodeId);
+    await syncDatabase(officeScope || undefined);
+  };
+
+  const handleOfficerLogin = (officeAddress: string) => {
+    setOfficeScope(officeAddress); // This sets the port filter (e.g. 'Vizhinjam' or 'Mumbai')
   };
 
   const handleQRDetected = (qrCode: string) => {
@@ -72,6 +106,8 @@ const App: React.FC = () => {
           onPreviewClick={(job) => setPreviewJob(job)}
           onPostJob={handlePostJob}
           isOfficer={role === UserRole.PORT_OFFICER}
+          isSyncing={isSyncing}
+          portScope={officeScope}
         />
       );
       case 'report': return <ReportForm />;
@@ -80,6 +116,9 @@ const App: React.FC = () => {
         <OfficerPortal 
           applications={applications} 
           onUpdateStatus={handleUpdateStatus}
+          onNodeSync={handleNodeChange}
+          activeNodeId={activeNode.id}
+          onOfficerLogin={handleOfficerLogin}
         />
       );
       default: return <JobBoard jobs={jobs} onScanClick={() => setActiveTab('verify')} onApplyClick={(job) => setApplyingFor(job)} isOfficer={role === UserRole.PORT_OFFICER} onPreviewClick={setPreviewJob} onPostJob={handlePostJob} />;
@@ -109,30 +148,30 @@ const App: React.FC = () => {
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-10 w-full max-w-6xl z-10">
           <button 
-            onClick={() => { setRole(UserRole.JOB_SEEKER); setActiveTab('jobs'); }}
+            onClick={() => { setRole(UserRole.JOB_SEEKER); setActiveTab('jobs'); setOfficeScope(null); }}
             className="group relative p-12 bg-white border border-slate-100 rounded-[4rem] transition-all hover:border-[#00AEEF]/30 hover:shadow-[0_40px_100px_-20px_rgba(0,174,239,0.12)] text-center overflow-hidden"
           >
             <div className="absolute -right-10 -top-10 w-40 h-40 bg-[#00AEEF]/5 rounded-full blur-3xl group-hover:bg-[#00AEEF]/10 transition-all"></div>
             <div className="w-24 h-24 rounded-[2rem] bg-[#00AEEF] text-white flex items-center justify-center mx-auto mb-10 shadow-2xl group-hover:scale-110 transition-transform">
               <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
             </div>
-            <h3 className="text-4xl font-extrabold tracking-tighter mb-4 italic uppercase text-[#003366]">Public Gateway</h3>
-            <p className="text-slate-500 font-semibold text-lg leading-relaxed mb-10 max-w-[280px] mx-auto">Verify job authenticity and explore authorized maritime vacancies.</p>
+            <h3 className="text-4xl font-extrabold tracking-tighter mb-4 italic uppercase text-[#003366]">Job Seekers</h3>
+            <p className="text-slate-500 font-semibold text-lg leading-relaxed mb-10 max-w-[280px] mx-auto">Verify authentic maritime roles, apply securely, and protect your career from recruitment scams.</p>
             <div className="inline-flex items-center gap-4 py-3 px-8 bg-slate-50 rounded-full text-[#00AEEF] font-black uppercase tracking-widest text-[10px] group-hover:bg-[#00AEEF] group-hover:text-white transition-all shadow-sm">
               Enter Registry <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
             </div>
           </button>
 
           <button 
-            onClick={() => { setRole(UserRole.PORT_OFFICER); setActiveTab('dashboard'); }}
+            onClick={() => { setRole(UserRole.PORT_OFFICER); setActiveTab('officer_pool'); }}
             className="group relative p-12 bg-white border border-slate-100 rounded-[4rem] transition-all hover:border-[#7AC943]/30 hover:shadow-[0_40px_100px_-20px_rgba(122,201,67,0.12)] text-center overflow-hidden"
           >
             <div className="absolute -right-10 -top-10 w-40 h-40 bg-[#7AC943]/5 rounded-full blur-3xl group-hover:bg-[#7AC943]/10 transition-all"></div>
             <div className="w-24 h-24 rounded-[2rem] bg-[#7AC943] text-white flex items-center justify-center mx-auto mb-10 shadow-2xl group-hover:scale-110 transition-transform">
               <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04M12 21.355r-.015.015V21a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14l6.159-2.122a12.078 12.078 0 01.665 6.479A11.952 11.952 0 0012 21.355z" /></svg>
             </div>
-            <h3 className="text-4xl font-extrabold tracking-tighter mb-4 italic uppercase text-[#003366]">Command Console</h3>
-            <p className="text-slate-500 font-semibold text-lg leading-relaxed mb-10 max-w-[280px] mx-auto">Authority terminal for official recruitment management and audit.</p>
+            <h3 className="text-4xl font-extrabold tracking-tighter mb-4 italic uppercase text-[#003366]">Job Recruiters</h3>
+            <p className="text-slate-500 font-semibold text-lg leading-relaxed mb-10 max-w-[280px] mx-auto">Official terminal for maritime officers and port authorities to manage talent pipelines and verify credentials.</p>
             <div className="inline-flex items-center gap-4 py-3 px-8 bg-slate-50 rounded-full text-[#7AC943] font-black uppercase tracking-widest text-[10px] group-hover:bg-[#7AC943] group-hover:text-white transition-all shadow-sm">
               Officer Access <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
             </div>
@@ -146,7 +185,7 @@ const App: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-white">
       <header className="sticky top-0 z-[100] glass border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-8 h-24 flex justify-between items-center">
-          <div className="flex items-center gap-6 cursor-pointer group" onClick={() => { setRole(null); setPreviewJob(null); setApplyingFor(null); }}>
+          <div className="flex items-center gap-6 cursor-pointer group" onClick={() => { setRole(null); setPreviewJob(null); setApplyingFor(null); setOfficeScope(null); }}>
             <div className="p-2 bg-white rounded-2xl shadow-lg border border-slate-100 group-hover:scale-110 transition-transform">
                <PortLogo className="w-12 h-12" />
             </div>
@@ -174,10 +213,12 @@ const App: React.FC = () => {
 
           <div className="flex items-center gap-6">
             <div className="hidden xl:block text-right">
-               <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest block">Cloud Sync Active</span>
-               <span className="text-[10px] font-mono font-bold text-[#7AC943] uppercase animate-pulse">Live_Connection_Established</span>
+               <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest block mb-1">Cloud Sync Active</span>
+               <span className={`text-[10px] font-mono font-bold uppercase transition-all ${isSyncing ? 'text-[#00AEEF] animate-pulse' : 'text-[#7AC943]'}`}>
+                 {isSyncing ? 'Writing_To_Node...' : `Node_${activeNode.id.split('-').pop()}_Live`}
+               </span>
             </div>
-            <button onClick={() => setRole(null)} className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center hover:bg-red-50 hover:border-red-200 hover:text-red-500 transition-all shadow-md group">
+            <button onClick={() => { setRole(null); setOfficeScope(null); }} className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center hover:bg-red-50 hover:border-red-200 hover:text-red-500 transition-all shadow-md group">
               <svg className="w-7 h-7 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
             </button>
           </div>
@@ -207,9 +248,9 @@ const App: React.FC = () => {
            </div>
            <div className="grid grid-cols-2 sm:grid-cols-3 gap-12">
               <div className="space-y-4">
-                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Network</span>
+                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Registry Node</span>
                  <ul className="text-white text-xs space-y-3 font-bold opacity-60">
-                    <li>Registry Node</li>
+                    <li className="text-[#00AEEF]">{officeScope ? `${officeScope.toUpperCase()}_NODE` : activeNode.id}</li>
                     <li>Global DNS</li>
                     <li>Audit Trails</li>
                  </ul>

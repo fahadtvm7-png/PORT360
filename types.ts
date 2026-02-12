@@ -31,12 +31,14 @@ export interface Applicant {
   name: string;
   qualification: string;
   experience: string;
-  rating: number; // 0-100 based on AI match
+  rating: number; 
   securityStatus: 'CLEAR' | 'FLAGGED' | 'PENDING';
   status: ApplicantStatus;
   appliedFor: string;
   submissionDate: string;
   phone: string;
+  nodeId?: string;
+  portLocation: string; // Used for filtering (e.g., 'Vizhinjam', 'Mumbai')
 }
 
 export interface VerifiedJob {
@@ -44,14 +46,23 @@ export interface VerifiedJob {
   title: string;
   company: string;
   location: string;
+  portLocation: string; // Canonical name for filtering
   salary: string;
   description: string;
   verified: boolean;
   qrCode: string;
   postedBy?: string;
+  nodeId?: string;
 }
 
 export enum UserRole {
   JOB_SEEKER = 'JOB_SEEKER',
   PORT_OFFICER = 'PORT_OFFICER'
+}
+
+export interface CloudNode {
+  id: string;
+  name: string;
+  lastSync: string;
+  status: 'ONLINE' | 'OFFLINE' | 'SYNCING';
 }

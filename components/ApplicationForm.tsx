@@ -34,11 +34,11 @@ const ApplicationForm: React.FC<ApplicationFormProps> = ({ job, onBack, onSubmit
         experience: formData.experience,
         rating: vetting.rating,
         securityStatus: vetting.securityStatus,
-        // Adding missing properties required by Applicant interface
         status: ApplicantStatus.PENDING,
         appliedFor: job.title,
         submissionDate: new Date().toISOString(),
-        phone: formData.phone
+        phone: formData.phone,
+        portLocation: job.portLocation // Important: Inherit location from job
       };
       
       onSubmitted(newApp);
